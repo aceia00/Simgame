@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REMNANT // 생존 시뮬레이터</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+KR:wght@300;400;500&display=swap');
+
+  :root {
+    --bg:       #0d0f0e;
+    --surface:  #141714;
+    --border:   #2a2e2a;
+    --border2:  #3a3f3a;
+    --text:     #c8cfc8;
+    --muted:    #6a716a;
+    --accent:   #7eb87e;
+    --accent2:  #4a7c4a;
+    --danger:   #c0614a;
+    --warning:  #b8924a;
+    --mono:     'Share Tech Mono', monospace;
+    --sans:     'Noto Sans KR', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 상단 헤더 */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+  }
+  .logo span { color: var(--muted); }
+  .day-counter {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* 메인 레이아웃 */
+  .layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* 왼쪽: 스탯 패널 */
+  .panel-left {
+    width: 200px;
+    min-width: 200px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+
+  /* 중앙: 메인 콘텐츠 */
+  .panel-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 오른쪽: 장소 정보 */
+  .panel-right {
+    width: 220px;
+    min-width: 220px;
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* 캐릭터 스탯 */
+  .stat-block {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-name {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--text);
+  }
+  .stat-value .unit {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: 2px;
+  }
+
+  /* HP 바 */
+  .hp-bar-wrap {
+    margin-top: 6px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .hp-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+  .hp-bar.low { background: var(--warning); }
+  .hp-bar.critical { background: var(--danger); }
+
+  /* 로그 영역 */
+  .log-area {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .log-area::-webkit-scrollbar { width: 4px; }
+  .log-area::-webkit-scrollbar-track { background: transparent; }
+  .log-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .log-entry {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    animation: fadeIn 0.3s ease;
+    line-height: 1.7;
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-entry .turn {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .log-entry .msg { color: var(--text); font-size: 13px; }
+  .log-entry .result {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--accent);
+    font-family: var(--mono);
+  }
+  .log-entry.system .msg { color: var(--muted); font-style: italic; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 액션 영역 */
+  .action-area {
+    border-top: 1px solid var(--border);
+    padding: 16px 20px;
+    background: var(--surface);
+  }
+  .action-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+  .action-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    padding: 8px 16px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(126,184,126,0.05);
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary {
+    border-color: var(--accent2);
+    color: var(--accent);
+  }
+  .btn.primary:hover {
+    background: rgba(126,184,126,0.1);
+  }
+  .btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .btn:disabled:hover {
+    border-color: var(--border2);
+    color: var(--text);
+    background: transparent;
+  }
+
+  /* 장소 정보 패널 */
+  .location-block {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .location-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .location-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* 이해도 바 */
+  .understanding-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .understanding-label .val {
+    color: var(--accent);
+  }
+  .understanding-bar-wrap {
+    height: 6px;
+    background: var(--border);
+    border-radius: 1px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .understanding-bar {
+    height: 100%;
+    background: var(--accent2);
+    border-radius: 1px;
+    transition: width 0.5s ease;
+    position: relative;
+  }
+  .understanding-bar::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+  }
+
+  /* 장소 스탯 */
+  .loc-stat {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .loc-stat:last-child { border-bottom: none; }
+  .loc-stat .k { color: var(--muted); font-family: var(--mono); font-size: 10px; }
+  .loc-stat .v { font-family: var(--mono); color: var(--text); }
+
+  /* 아이템 슬롯 (비활성) */
+  .loot-section {
+    padding: 14px 16px;
+  }
+  .loot-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+  }
+  .loot-slots {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .loot-slot {
+    height: 28px;
+    border: 1px dashed var(--border);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--border2);
+  }
+  .loot-slot.found {
+    border-color: var(--accent2);
+    color: var(--accent);
+    border-style: solid;
+  }
+
+  /* MAP 오버레이 */
+  .map-overlay {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--bg);
+    flex-direction: column;
+    z-index: 10;
+  }
+  .map-overlay.open { display: flex; }
+  .map-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .map-header-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+  }
+  .map-header-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .map-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 0;
+  }
+  .map-list::-webkit-scrollbar { width: 4px; }
+  .map-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .map-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  .map-item:hover { background: rgba(126,184,126,0.04); }
+  .map-item.current {
+    background: rgba(126,184,126,0.08);
+    border-left: 3px solid var(--accent);
+    padding-left: 17px;
+  }
+  .map-item.reachable { }
+  .map-item.unreachable { opacity: 0.45; }
+  .map-item-index {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    min-width: 28px;
+  }
+  .map-item-info { flex: 1; }
+  .map-item-name {
+    font-size: 13px;
+    color: var(--text);
+  }
+  .map-item-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+    display: flex;
+    gap: 10px;
+  }
+  .map-item-und { color: var(--accent2); }
+  .map-item-current-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    border: 1px solid var(--accent2);
+    padding: 2px 8px;
+    border-radius: 2px;
+  }
+  .btn-move {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border: 1px solid var(--accent2);
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-move:hover { background: rgba(126,184,126,0.12); }
+  .btn-move:active { transform: scale(0.97); }
+
+  /* panel-center에 relative 필요 */
+  .panel-center { position: relative; }
+
+  /* 건물 목록 아이템 */
+  .building-item {
+    padding: 7px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+  .building-item:hover { background: rgba(126,184,126,0.05); }
+  .building-item.active { background: rgba(126,184,126,0.08); border-left: 2px solid var(--accent); }
+  .building-item .b-name { font-size: 12px; color: var(--text); }
+  .building-item .b-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; display:flex; gap:8px; }
+  .building-item .b-und { color: var(--accent2); }
+
+  /* 모바일 대응 */
+  @media (max-width: 767px) {
+    .panel-left { display: none; }
+    .panel-right { display: none; }
+    .layout { flex-direction: column; }
+    .panel-center { flex: 1; }
+
+    /* 모바일 상단 요약바 */
+    .mobile-stat-bar {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .mobile-stat-item {
+      flex: 1;
+      padding: 8px 12px;
+      border-right: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+    .mobile-stat-item:last-child { border-right: none; }
+    .mobile-stat-item .mk { color: var(--muted); display: block; margin-bottom: 2px; }
+    .mobile-stat-item .mv { color: var(--accent); }
+  }
+
+  @media (min-width: 768px) {
+    .mobile-stat-bar { display: none; }
+  }
+
+  /* 태블릿/PC */
+  @media (min-width: 1200px) {
+    .panel-left { width: 220px; min-width: 220px; }
+    .panel-right { width: 240px; min-width: 240px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">REMNANT<span> // 생존 시뮬레이터</span></div>
+  <div class="day-counter" id="day-counter">DAY 1 — TURN <span id="turn-num">0</span></div>
+</header>
+
+<div class="layout">
+
+  <!-- 왼쪽: 캐릭터 스탯 -->
+  <div class="panel-left">
+    <div class="panel-title">SURVIVOR STATUS</div>
+
+    <div class="stat-block">
+      <div class="stat-name">DESIGNATION</div>
+      <div class="stat-value" style="font-size:14px; padding-top:2px;" id="char-name">생존자-01</div>
+    </div>
+
+    <div class="stat-block">
+      <div class="stat-name">HP</div>
+      <div class="stat-value">
+        <span id="hp-current">150</span><span class="unit"> / </span><span id="hp-max">150</span>
+      </div>
+      <div class="hp-bar-wrap">
+        <div class="hp-bar" id="hp-bar" style="width:100%"></div>
+      </div>
+    </div>
+
+    <div class="stat-block">
+      <div class="stat-name">체력 (BODY)</div>
+      <div class="stat-value"><span id="stat-body">5</span><span class="unit"> / 10</span></div>
+    </div>
+
+    <div class="stat-block" style="border-bottom:none;">
+      <div class="stat-name">탐색 횟수</div>
+      <div class="stat-value"><span id="explore-count">0</span><span class="unit">회</span></div>
+    </div>
+  </div>
+
+  <!-- 중앙: 로그 + 액션 -->
+  <div class="panel-center">
+
+    <!-- 모바일 요약바 -->
+    <div class="mobile-stat-bar">
+      <div class="mobile-stat-item">
+        <span class="mk">HP</span>
+        <span class="mv" id="m-hp">150/150</span>
+      </div>
+      <div class="mobile-stat-item">
+        <span class="mk">이해도</span>
+        <span class="mv" id="m-understanding">0.0%</span>
+      </div>
+      <div class="mobile-stat-item">
+        <span class="mk">TURN</span>
+        <span class="mv" id="m-turn">0</span>
+      </div>
+    </div>
+
+    <!-- MAP 오버레이 -->
+    <div class="map-overlay" id="map-overlay">
+      <div class="map-header">
+        <div>
+          <div class="map-header-title">// NEIGHBORHOOD MAP</div>
+          <div class="map-header-sub" id="map-sub">주택가 — 건물 0개</div>
+        </div>
+        <button class="btn" onclick="closeMap()" style="padding:6px 14px;">[ 닫기 ]</button>
+      </div>
+      <div class="map-list" id="map-list"></div>
+    </div>
+
+    <div class="log-area" id="log-area">
+      <div class="log-entry system">
+        <div class="turn">SYSTEM</div>
+        <div class="msg">세계가 무너진 지 3년이 지났다. 당신은 낯선 폐허 앞에 서 있다.</div>
+      </div>
+      <div class="log-entry system">
+        <div class="turn">SYSTEM</div>
+        <div class="msg">주변을 탐색해 이 장소를 파악하라.</div>
+      </div>
+    </div>
+
+    <div class="action-area">
+      <div class="action-label">// 행동 선택</div>
+      <div class="action-buttons">
+        <button class="btn primary" id="btn-explore" onclick="explore()">[ 탐색하기 ]</button>
+        <button class="btn" disabled title="추후 추가">[ 휴식 ]</button>
+        <button class="btn" id="btn-map" onclick="openMap()">[ MAP ]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 오른쪽: 장소 정보 -->
+  <div class="panel-right">
+    <div class="panel-title">LOCATION DATA</div>
+
+    <div class="location-block">
+      <div class="location-name" id="loc-name">편의점 폐허</div>
+      <div class="location-sub" id="loc-tag">ABANDONED CONVENIENCE STORE</div>
+
+      <div class="understanding-label" style="align-items:baseline;">
+        <span style="font-size:10px; color:var(--muted);">크기 <span id="loc-size" style="font-size:16px; color:var(--text); font-family:var(--mono);">10</span></span>
+        <span class="val" id="understanding-pct">0.0%</span>
+      </div>
+      <div class="understanding-bar-wrap">
+        <div class="understanding-bar" id="understanding-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="loot-section">
+      <div class="loot-title">// LOOT POINTS — <span id="loot-found">0</span> / <span id="loot-total">0</span></div>
+      <div class="loot-slots" id="loot-slots"></div>
+    </div>
+  </div>
+
+  <!-- 동네 건물 목록 패널 (왼쪽 패널 하단) -->
+
+</div>
+
+<script>
+  // 건물 데이터 정의
+  const BUILDINGS = {
+    residential: [
+      { name: '1층 단독주택', tag: 'SINGLE HOUSE' },
+      { name: '2층 단독주택', tag: 'TWO-STORY HOUSE' },
+      { name: '빌라',         tag: 'VILLA' },
+      { name: '아파트',       tag: 'APARTMENT' },
+      { name: '다세대주택',   tag: 'MULTI-FAMILY' },
+      { name: '원룸 건물',    tag: 'STUDIO BLDG' },
+    ],
+    commercial: [
+      { name: '편의점',       tag: 'CONVENIENCE STORE' },
+      { name: '미용실',       tag: 'HAIR SALON' },
+      { name: '필라테스샵',   tag: 'PILATES STUDIO' },
+      { name: '약국',         tag: 'PHARMACY' },
+      { name: '식당',         tag: 'RESTAURANT' },
+      { name: '카페',         tag: 'CAFE' },
+      { name: '세탁소',       tag: 'LAUNDROMAT' },
+      { name: '문구점',       tag: 'STATIONERY SHOP' },
+      { name: '부동산',       tag: 'REAL ESTATE' },
+      { name: '치킨집',       tag: 'FRIED CHICKEN' },
+      { name: 'PC방',         tag: 'PC CAFE' },
+      { name: '슈퍼마켓',     tag: 'SUPERMARKET' },
+      { name: '병원',         tag: 'CLINIC' },
+      { name: '철물점',       tag: 'HARDWARE STORE' },
+    ]
+  };
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  // loot points 생성: 3 + floor(size/10) + random(0~10), 마지막 1개는 100% 고정
+  function generateLootPoints(size) {
+    const base   = 3;
+    const bySize = Math.floor(size / 10);
+    const bonus  = randInt(0, 10);
+    const total  = base + bySize + bonus;
+
+    const points = [];
+    // 100% 고정 포인트 (마지막)
+    // 나머지는 0~99.9% 구간에 랜덤 배치, 중복 없이
+    const available = total - 1;
+    const used = new Set();
+    for (let i = 0; i < available; i++) {
+      let v;
+      let tries = 0;
+      do {
+        // 소수점 1자리 단위로 구간 분할해서 겹침 방지
+        v = parseFloat((Math.random() * 99.9).toFixed(1));
+        tries++;
+      } while (used.has(v) && tries < 100);
+      used.add(v);
+      points.push({ threshold: v, found: false, items: [] });
+    }
+    // 정렬 후 100% 고정 추가
+    points.sort((a, b) => a.threshold - b.threshold);
+    points.push({ threshold: 100, found: false, items: [], fixed: true });
+    return points;
+  }
+
+  function generateNeighborhood() {
+    const count = randInt(20, 50);
+    const buildings = [];
+    for (let i = 0; i < count; i++) {
+      const isResidential = Math.random() < 0.7;
+      const pool = isResidential ? BUILDINGS.residential : BUILDINGS.commercial;
+      const template = pool[Math.floor(Math.random() * pool.length)];
+      const sz = randInt(1, 100);
+      buildings.push({
+        id: i,
+        name: template.name,
+        tag: template.tag,
+        type: isResidential ? 'residential' : 'commercial',
+        size: sz,
+        understanding: 0.0,
+        visited: false,
+        loot_points: generateLootPoints(sz),
+      });
+    }
+    return buildings;
+  }
+
+  const state = {
+    turn: 0,
+    character: {
+      name: '생존자-01',
+      body: 5,
+      hp: { current: 150, max: 150 }
+    },
+    neighborhood: {
+      theme: '주택가',
+      buildings: []
+    },
+    currentBuildingId: 0,
+    location: {
+      name: '편의점 폐허',
+      tag: 'ABANDONED CONVENIENCE STORE',
+      size: 10,
+      understanding: 0.0,
+    },
+    explore_count: 0
+  };
+
+  // 이해도 증가량 = 1 / size (%)
+  function getExploreGain() {
+    return 1 / state.location.size;
+  }
+
+  // 탐색 결과 텍스트 생성
+  function getExploreText(before, after) {
+
+    if (after >= 100) {
+      return `이 구역의 구석구석을 모두 파악했다. 더 이상 숨겨진 것은 없다.`;
+    }
+    if (before < 10 && after >= 10) {
+      return `잔해 더미 사이를 헤치며 이동했다. 입구 주변 구조가 눈에 들어오기 시작한다.`;
+    }
+    if (before < 30 && after >= 30) {
+      return `내부 통로를 어느 정도 파악했다. 무너진 선반들이 여기저기 보인다.`;
+    }
+    if (before < 50 && after >= 50) {
+      return `구역의 절반을 살폈다. 창고 쪽 통로가 눈에 띈다.`;
+    }
+    if (before < 75 && after >= 75) {
+      return `구석까지 꼼꼼히 훑었다. 이 장소의 윤곽이 거의 잡혔다.`;
+    }
+
+    const generic = [
+      `조심스럽게 주변을 살폈다.`,
+      `잔해 사이를 이동하며 구역을 확인했다.`,
+      `귀를 기울이며 천천히 탐색했다.`,
+      `먼지 낀 바닥에 발자국을 남기며 이동했다.`,
+      `낡은 선반을 지나치며 구역을 파악했다.`,
+    ];
+    const pick = generic[Math.floor(Math.random() * generic.length)];
+    return pick;
+  }
+
+  function explore() {
+    if (state.location.understanding >= 100) return;
+
+    state.turn++;
+    state.explore_count++;
+
+    const before = state.location.understanding;
+    const gain = getExploreGain();
+    state.location.understanding = Math.min(100, before + gain);
+    const after = state.location.understanding;
+
+    addLog(
+      `TURN ${String(state.turn).padStart(3, '0')} — 탐색`,
+      getExploreText(before, after),
+      `이해도 +${gain.toFixed(3)}%`
+    );
+
+    updateUI();
+
+    // neighborhood buildings에 이해도 동기화
+    const cur = state.neighborhood.buildings.find(x => x.id === state.currentBuildingId);
+    if (cur) cur.understanding = state.location.understanding;
+    renderBuildingList();
+    checkLootPoints(before, after);
+
+    if (state.location.understanding >= 100) {
+      document.getElementById('btn-explore').disabled = true;
+      addLog('SYSTEM', '이 구역의 탐색이 완료되었다.', null, true);
+    }
+  }
+
+  const MAX_LOG = 50;
+
+  function addLog(turn, msg, result, isSystem) {
+    const area = document.getElementById('log-area');
+    const entry = document.createElement('div');
+    entry.className = 'log-entry' + (isSystem ? ' system' : '');
+    entry.innerHTML = `
+      <div class="turn">${turn}</div>
+      <div class="msg">${msg}</div>
+      ${result ? `<div class="result">${result}</div>` : ''}
+    `;
+    area.appendChild(entry);
+
+    while (area.children.length > MAX_LOG) {
+      area.removeChild(area.firstChild);
+    }
+
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function updateUI() {
+    // 턴
+    document.getElementById('turn-num').textContent = state.turn;
+    document.getElementById('m-turn').textContent = state.turn;
+
+    // 탐색 횟수
+    document.getElementById('explore-count').textContent = state.explore_count;
+
+    // HP
+    const pct = (state.character.hp.current / state.character.hp.max) * 100;
+    document.getElementById('hp-current').textContent = state.character.hp.current;
+    document.getElementById('hp-max').textContent = state.character.hp.max;
+    document.getElementById('m-hp').textContent = `${state.character.hp.current}/${state.character.hp.max}`;
+    const bar = document.getElementById('hp-bar');
+    bar.style.width = pct + '%';
+    bar.className = 'hp-bar' + (pct < 25 ? ' critical' : pct < 50 ? ' low' : '');
+
+    // 이해도
+    const und = state.location.understanding;
+    const undStr = und.toFixed(1) + '%';
+    document.getElementById('understanding-pct').textContent = undStr;
+    document.getElementById('understanding-bar').style.width = und + '%';
+    document.getElementById('m-understanding').textContent = undStr;
+
+    // 남은 횟수 추정
+  }
+
+  function openMap() {
+    renderMap();
+    document.getElementById('map-overlay').classList.add('open');
+  }
+
+  function closeMap() {
+    document.getElementById('map-overlay').classList.remove('open');
+  }
+
+  function moveToBuilding(id) {
+    closeMap();
+    enterBuilding(id);
+  }
+
+  function renderMap() {
+    const buildings = state.neighborhood.buildings;
+    const curIdx = buildings.findIndex(b => b.id === state.currentBuildingId);
+    const list = document.getElementById('map-list');
+    document.getElementById('map-sub').textContent =
+      `주택가 — 건물 ${buildings.length}개 | 현재: #${curIdx + 1} ${buildings[curIdx].name}`;
+
+    list.innerHTML = '';
+    buildings.forEach((b, i) => {
+      const isCurrent  = b.id === state.currentBuildingId;
+      const inRange    = !isCurrent && Math.abs(i - curIdx) <= 4;
+      const item = document.createElement('div');
+      item.className = 'map-item ' + (isCurrent ? 'current' : inRange ? 'reachable' : 'unreachable');
+
+      let rightEl = '';
+      if (isCurrent) {
+        rightEl = `<span class="map-item-current-label">현재 위치</span>`;
+      } else if (inRange) {
+        const dist = i - curIdx;
+        const dir  = dist > 0 ? `+${dist}` : `${dist}`;
+        rightEl = `<button class="btn-move" onclick="moveToBuilding(${b.id})">이동 (${dir})</button>`;
+      }
+
+      const displayName = b.visited ? b.name : '???';
+      const displayMeta = b.visited
+        ? `<span>크기 ${b.size}</span><span class="map-item-und">${b.understanding.toFixed(1)}%</span><span style="color:var(--muted)">${b.type === 'residential' ? '주거' : '상점'}</span>`
+        : `<span style="color:var(--muted)">미탐색</span>`;
+
+      item.innerHTML = `
+        <div class="map-item-index">#${String(i+1).padStart(2,'0')}</div>
+        <div class="map-item-info">
+          <div class="map-item-name" style="${b.visited ? '' : 'color:var(--muted);letter-spacing:0.05em;'}">${displayName}</div>
+          <div class="map-item-meta">${displayMeta}</div>
+        </div>
+        ${rightEl}`;
+      list.appendChild(item);
+    });
+
+    // 현재 위치로 스크롤
+    setTimeout(() => {
+      const cur = list.querySelector('.map-item.current');
+      if (cur) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 50);
+  }
+
+  // 임시 아이템 풀 (나중에 JSON으로 분리)
+  const ITEM_POOL = [
+    '낡은 통조림', '생수병', '붕대', '성냥', '손전등',
+    '배터리', '칼', '진통제', '비닐봉지', '라이터',
+    '슬리퍼', '담요 조각', '노트', '펜', '지퍼백',
+    '방부제 과자', '소금', '알코올 솜', '테이프', '로프 조각'
+  ];
+
+  function pickItems(count) {
+    const shuffled = [...ITEM_POOL].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, count);
+  }
+
+  function renderLootSlots() {
+    const cur = state.neighborhood.buildings.find(x => x.id === state.currentBuildingId);
+    if (!cur) return;
+    const pts = cur.loot_points;
+    const container = document.getElementById('loot-slots');
+    const foundCount = pts.filter(p => p.found).length;
+    document.getElementById('loot-found').textContent = foundCount;
+    document.getElementById('loot-total').textContent = pts.length;
+
+    container.innerHTML = '';
+    pts.forEach((p, i) => {
+      const el = document.createElement('div');
+      el.className = 'loot-slot' + (p.found ? ' found' : '');
+      if (p.found) {
+        el.innerHTML = `<span style="color:var(--accent2);margin-right:6px;">&#9632;</span>${p.items.join(', ')}`;
+      } else {
+        const label = p.fixed ? '100%' : `${p.threshold.toFixed(1)}%`;
+        el.textContent = `── ${label} 미발견`;
+      }
+      container.appendChild(el);
+    });
+  }
+
+  function checkLootPoints(before, after) {
+    const cur = state.neighborhood.buildings.find(x => x.id === state.currentBuildingId);
+    if (!cur) return;
+    cur.loot_points.forEach(p => {
+      if (!p.found && before < p.threshold && after >= p.threshold) {
+        p.found = true;
+        p.items = pickItems(5);
+        addLog(
+          '── 발견',
+          `잔해 속에서 물자를 찾아냈다.`,
+          p.items.join(' / ')
+        );
+      }
+    });
+    renderLootSlots();
+  }
+
+  function renderBuildingList() {
+    // 사이드바 건물 목록 제거됨 — MAP 오버레이에서 renderMap()으로 대체
+  }
+
+  function enterBuilding(id) {
+    const b = state.neighborhood.buildings.find(x => x.id === id);
+    if (!b) return;
+    state.currentBuildingId = id;
+    b.visited = true;
+    state.location.name = b.name;
+    state.location.tag = b.tag;
+    state.location.size = b.size;
+    state.location.understanding = b.understanding;
+
+    document.getElementById('loc-name').textContent = b.name;
+    document.getElementById('loc-tag').textContent = b.tag;
+    document.getElementById('loc-size').textContent = b.size;
+
+    document.getElementById('btn-explore').disabled = (b.understanding >= 100);
+
+    renderBuildingList();
+    renderLootSlots();
+    updateUI();
+    addLog('SYSTEM', `[${b.name}] 으로 이동했다. 크기: ${b.size}`, null, true);
+  }
+
+  // 초기 세팅
+  (function init() {
+    // HP 계산: 100 + (체력 × 10)
+    const maxHp = 100 + state.character.body * 10;
+    state.character.hp.current = maxHp;
+    state.character.hp.max = maxHp;
+    document.getElementById('stat-body').textContent = state.character.body;
+    document.getElementById('hp-current').textContent = maxHp;
+    document.getElementById('hp-max').textContent = maxHp;
+
+    // 동네 생성
+    state.neighborhood.buildings = generateNeighborhood();
+
+    // 첫 번째 건물로 자동 진입
+    const first = state.neighborhood.buildings[0];
+    first.visited = true;
+    state.currentBuildingId = first.id;
+    state.location.name = first.name;
+    state.location.tag = first.tag;
+    state.location.size = first.size;
+    state.location.understanding = 0.0;
+
+    document.getElementById('loc-name').textContent = first.name;
+    document.getElementById('loc-tag').textContent = first.tag;
+
+    const gain = getExploreGain();
+    document.getElementById('loc-size').textContent = first.size;
+
+    renderBuildingList();
+    renderLootSlots();
+  })();
+</script>
+</body>
+</html>
